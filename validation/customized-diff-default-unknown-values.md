@@ -88,3 +88,7 @@ resource "hello_kite" "test" {
   name = "test-kite"
 }
 ```
+
+## d.GetRawConfig()
+
+`d.GetRawConfig()` is another way to determine unknown value, however default value computation is not yet applied.
