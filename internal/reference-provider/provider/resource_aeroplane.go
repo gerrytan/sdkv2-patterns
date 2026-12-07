@@ -8,6 +8,7 @@ import (
 
   "github.com/hashicorp/terraform-plugin-sdk/v2/diag"
   "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+  "github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
 func resourceAeroplane() *schema.Resource {
@@ -53,6 +54,27 @@ func resourceAeroplane() *schema.Resource {
           },
         },
       },
+      "fuel_profile": {
+        Type:     schema.TypeList,
+        MaxItems: 1,
+        Optional: true,
+        Elem: &schema.Resource{
+          Schema: map[string]*schema.Schema{
+            "type": {
+              Type:        schema.TypeString,
+              Required:    true,
+              Description: "The type of the fuel profile.",
+            },
+            "premium_mode": {
+              Type:         schema.TypeString,
+              Optional:     true,
+              Default:      "StandardFuel",
+              ValidateFunc: validation.StringInSlice([]string{"PremiumFuel", "StandardFuel"}, false),
+              Description:  "The premium mode of the fuel profile. Possible values are PremiumFuel and StandardFuel. Defaults to StandardFuel.",
+            },
+          },
+        },
+      },
     },
   }
 }
@@ -93,7 +115,14 @@ func resourceAeroplaneRead(ctx context.Context, d *schema.ResourceData, meta any
   if _, ok := engine["speed"]; !ok {
     engine["speed"] = "low"
   }
-  return diag.FromErr(d.Set("engine", []any{engine}))
+  if err := d.Set("engine", []any{engine}); err != nil {
+    return diag.FromErr(err)
+  }
+  fuelProfiles := []any{}
+  if fuelProfile, ok := result["fuel_profile"].(map[string]any); ok && fuelProfile != nil {
+    fuelProfiles = append(fuelProfiles, fuelProfile)
+  }
+  return diag.FromErr(d.Set("fuel_profile", fuelProfiles))
 }
 
 func resourceAeroplaneUpdate(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
@@ -131,6 +160,13 @@ func aeroplanePayload(d *schema.ResourceData) map[string]any {
       value["speed"] = speed
     }
     payload["engine"] = value
+  }
+  if fuelProfiles := d.Get("fuel_profile").([]any); len(fuelProfiles) > 0 && fuelProfiles[0] != nil {
+    fuelProfile := fuelProfiles[0].(map[string]any)
+    payload["fuel_profile"] = map[string]any{
+      "type":         fuelProfile["type"],
+      "premium_mode": fuelProfile["premium_mode"],
+    }
   }
   return payload
 }
